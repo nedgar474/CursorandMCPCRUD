@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Employees CRUD</title>
+  <style>
+    body { font-family: sans-serif; margin: 24px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 12px; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+    th { background: #f3f3f3; text-align: left; }
+    form { display: grid; grid-template-columns: repeat(5, 1fr) auto; gap: 8px; align-items: end; }
+    input { padding: 6px; }
+    button { padding: 6px 10px; }
+    .row-actions button { margin-right: 6px; }
+    .status { margin-top: 8px; }
+  </style>
+  <script>
+    async function fetchEmployees() {
+      const res = await fetch('/employees');
+      if (!res.ok) throw new Error('Failed to load employees');
+      return await res.json();
+    }
+
+    function renderRows(data) {
+      const tbody = document.querySelector('#emp-body');
+      tbody.innerHTML = '';
+      for (const e of data) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.id}</td>
+          <td><input value="${e.name ?? ''}" data-id="${e.id}" data-field="name" /></td>
+          <td><input value="${e.department_id ?? ''}" data-id="${e.id}" data-field="department_id" /></td>
+          <td><input value="${e.salary ?? ''}" data-id="${e.id}" data-field="salary" /></td>
+          <td><input value="${e.hire_date ?? ''}" data-id="${e.id}" data-field="hire_date" /></td>
+          <td class="row-actions">
+            <button onclick="onSave(${e.id})">Save</button>
+            <button onclick="onDelete(${e.id})">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function load() {
+      try {
+        const data = await fetchEmployees();
+        renderRows(data);
+      } catch (e) {
+        setStatus(e.message, true);
+      }
+    }
+
+    function getRowValues(id) {
+      const fields = ['name', 'department_id', 'salary', 'hire_date'];
+      const values = {};
+      for (const f of fields) {
+        const el = document.querySelector(`input[data-id="${id}"][data-field="${f}"]`);
+        values[f] = el.value || null;
+      }
+      if (values.department_id !== null && values.department_id !== '') values.department_id = Number(values.department_id);
+      if (values.salary !== null && values.salary !== '') values.salary = Number(values.salary);
+      return values;
+    }
+
+    async function onSave(id) {
+      const body = getRowValues(id);
+      if (!body.name) { setStatus('Name is required', true); return; }
+      const res = await fetch(`/employees/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) { setStatus('Update failed', true); return; }
+      setStatus('Saved');
+      load();
+    }
+
+    async function onDelete(id) {
+      if (!confirm('Delete this employee?')) return;
+      const res = await fetch(`/employees/${id}`, { method: 'DELETE' });
+      if (!res.ok) { setStatus('Delete failed', true); return; }
+      setStatus('Deleted');
+      load();
+    }
+
+    async function onCreate(ev) {
+      ev.preventDefault();
+      const body = {
+        name: document.querySelector('#new-name').value,
+        department_id: document.querySelector('#new-dept').value || null,
+        salary: document.querySelector('#new-salary').value || null,
+        hire_date: document.querySelector('#new-hire').value || null,
+      };
+      if (body.department_id !== null && body.department_id !== '') body.department_id = Number(body.department_id);
+      if (body.salary !== null && body.salary !== '') body.salary = Number(body.salary);
+      const res = await fetch('/employees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      if (!res.ok) { setStatus('Create failed', true); return; }
+      document.querySelector('#create-form').reset();
+      setStatus('Created');
+      load();
+    }
+
+    function setStatus(msg, isError=false) {
+      const s = document.querySelector('#status');
+      s.textContent = msg;
+      s.style.color = isError ? 'crimson' : 'green';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelector('#create-form').addEventListener('submit', onCreate);
+      load();
+    });
+  </script>
+</head>
+<body>
+  <h1>Employees</h1>
+
+  <form id="create-form">
+    <input id="new-name" placeholder="name" required />
+    <input id="new-dept" placeholder="department_id (number)" />
+    <input id="new-salary" placeholder="salary (number)" />
+    <input id="new-hire" placeholder="hire_date (YYYY-MM-DD)" />
+    <button type="submit">Create</button>
+  </form>
+  <div class="status" id="status"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>id</th>
+        <th>name</th>
+        <th>department_id</th>
+        <th>salary</th>
+        <th>hire_date</th>
+        <th>actions</th>
+      </tr>
+    </thead>
+    <tbody id="emp-body"></tbody>
+  </table>
+</body>
+</html>
+
+
